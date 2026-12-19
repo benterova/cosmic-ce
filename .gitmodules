@@ -40,7 +40,7 @@
     branch = master
 [submodule "cosmic-osd"]
     path = cosmic-osd
-    url = https://github.com/pop-os/cosmic-osd.git
+	url = https://github.com/benterova/cosmic-osd.git
     branch = master
 [submodule "cosmic-bg"]
     path = cosmic-bg
@@ -60,7 +60,7 @@
     branch = master
 [submodule "cosmic-greeter"]
     path = cosmic-greeter
-    url = https://github.com/krakotay/cosmic-greeter.git
+	url = https://github.com/benterova/cosmic-greeter.git
     branch = master
 [submodule "cosmic-screenshot"]
     path = cosmic-screenshot

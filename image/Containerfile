@@ -16,6 +16,14 @@ RUN set -eux; \
     rm -rf /tmp/cosmic-ce-rpms /var/cache/* /var/log/* /var/lib/dnf; \
     rpm -q cosmic-comp cosmic-session cosmic-settings
 
+# Password-only PAM stack, so the lock screen can run fingerprint and password
+# at the same time (see cosmic-greeter src/fingerprint.rs).
+COPY pam.d/cosmic-greeter-password /usr/lib/pam.d/cosmic-greeter-password
+
+# Password-only login screen (boot and logout): system-auth would try the fingerprint
+# first, which blocks the password field and cannot unlock the keyring.
+COPY pam.d/greetd /usr/lib/pam.d/greetd
+
 RUN if command -v bootc >/dev/null; then bootc container lint; fi
 
 LABEL org.opencontainers.image.title="COSMIC CE Atomic" \
