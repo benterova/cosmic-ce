@@ -82,6 +82,11 @@ jobs:
             # The fork's Atomic image: cross-crate Thin LTO for every component.
             echo "Using Thin LTO for every crate in the package build."
             lto=(-e CARGO_PROFILE_RELEASE_LTO=thin -e RPM_TARGET_CPU)
+            case "$COMPONENT" in
+              cosmic-files)
+                # Several LTO links at once exhaust the 16 GB runner.
+                export CARGO_BUILD_JOBS=2 ;;
+            esac
           elif [[ -f "$COMPONENT/Cargo.toml" ]] &&
               awk '
                 /^[[:space:]]*\[/ { release = ($0 ~ /^[[:space:]]*\[profile[.]release\][[:space:]]*(#.*)?$/) }
