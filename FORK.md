@@ -5,6 +5,7 @@ A personal fork of [COSMIC CE](https://github.com/krakotay/cosmic-ce), built as 
 ## Changes on top of COSMIC CE
 
 - **Compositor** supports the `wlr-gamma-control-unstable-v1` protocol, so night light tools such as `wlsunset` and `gammastep` can warm the display. Gamma ramps survive modesets and VT switches and reset when the client exits.
+- **Night light** in Settings → Displays: on/off, warmth (1000–6500 K) and a schedule (sunset to sunrise, custom hours or always on). cosmic-settings-daemon applies it through the compositor's gamma control, with a 2 s fade.
 - **Fedora Atomic image** layers the COSMIC CE RPMs over Fedora COSMIC Atomic 45 and publishes `ghcr.io/benterova/cosmic-ce-atomic`. It rebuilds daily to pick up Fedora base updates.
 - **Daily sync** with COSMIC CE `master`: component forks are rebased onto CE's pins and CE is merged. Conflicts open a "Sync with COSMIC CE" issue.
 

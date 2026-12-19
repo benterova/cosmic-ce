@@ -28,11 +28,11 @@
     branch = master
 [submodule "cosmic-settings"]
     path = cosmic-settings
-    url = https://github.com/pop-os/cosmic-settings
+	url = https://github.com/benterova/cosmic-settings.git
     branch = master
 [submodule "cosmic-settings-daemon"]
     path = cosmic-settings-daemon
-    url = https://github.com/pop-os/cosmic-settings-daemon
+	url = https://github.com/benterova/cosmic-settings-daemon.git
     branch = master
 [submodule "xdg-desktop-portal-cosmic"]
     path = xdg-desktop-portal-cosmic
