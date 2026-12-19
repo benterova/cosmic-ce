@@ -1,0 +1,116 @@
+name: COSMIC CE Atomic image
+
+# Builds the COSMIC CE Fedora RPMs, keeps the latest set in the `fedora-rpms` release,
+# and layers them over Fedora COSMIC Atomic as a bootable image on GHCR.
+#
+# - Pushes to master rebuild the RPMs, then the image.
+# - The daily schedule only rebuilds the image from the stored RPMs, so the image
+#   picks up Fedora's base updates without recompiling the desktop.
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild-rpms:
+        description: Rebuild the RPMs before building the image
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atomic-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/cosmic-ce-atomic
+  BASE_IMAGE: quay.io/fedora-ostree-desktops/cosmic-atomic:45
+  RPM_RELEASE_TAG: fedora-rpms
+
+jobs:
+  rpms:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.rebuild-rpms)
+    uses: ./.github/workflows/build-packages.yml
+    permissions:
+      contents: write
+    with:
+      format: rpm
+      channel: canary
+
+  store-rpms:
+    needs: rpms
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rpm-*
+          path: packages
+          merge-multiple: true
+      - name: Replace the stored RPM set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          rpms=(packages/*.rpm)
+          if (( ${#rpms[@]} == 0 )); then
+            echo "No RPMs were built." >&2
+            exit 1
+          fi
+          gh release delete "$RPM_RELEASE_TAG" --repo "$REPO" --cleanup-tag --yes || true
+          gh release create "$RPM_RELEASE_TAG" --repo "$REPO" --target "$GITHUB_SHA" \
+            --prerelease --title "COSMIC CE Fedora RPMs" \
+            --notes "RPMs built from ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Used by the Atomic image build." \
+            "${rpms[@]}"
+
+  image:
+    needs: [rpms, store-rpms]
+    if: >-
+      !cancelled() &&
+      needs.rpms.result != 'failure' &&
+      needs.store-rpms.result != 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch the stored RPMs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p image/rpms
+          gh release download "$RPM_RELEASE_TAG" --repo "$REPO" --pattern '*.rpm' --dir image/rpms
+          ls -1 image/rpms
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build the image
+        run: |
+          docker build --pull --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+            -t "$IMAGE_NAME:latest" image
+      - name: Push the image
+        if: github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          stamp=$(date -u +%Y%m%d)
+          docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:45"
+          docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:45.$stamp"
+          docker push "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:45"
+          docker push "$IMAGE_NAME:45.$stamp"

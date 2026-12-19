@@ -1,0 +1,24 @@
+# Fedora COSMIC Atomic with the COSMIC CE desktop layered over Fedora's COSMIC packages.
+#
+# The build context must contain an `rpms/` directory with the COSMIC CE Fedora RPMs
+# produced by scripts/build-fedora-rpm.sh. Their Release (1000.cosmicce.N) sorts above
+# Fedora's, so dnf replaces the stock COSMIC packages instead of installing beside them.
+ARG BASE_IMAGE=quay.io/fedora-ostree-desktops/cosmic-atomic:45
+FROM ${BASE_IMAGE}
+
+COPY rpms/ /tmp/cosmic-ce-rpms/
+
+RUN set -eux; \
+    find /tmp/cosmic-ce-rpms -name '*.rpm' \
+        ! -name '*.src.rpm' ! -name '*-debuginfo-*' ! -name '*-debugsource-*' \
+        -print0 | xargs -0 dnf5 -y install --allowerasing; \
+    dnf5 clean all; \
+    rm -rf /tmp/cosmic-ce-rpms /var/cache/* /var/log/* /var/lib/dnf; \
+    rpm -q cosmic-comp cosmic-session cosmic-settings
+
+RUN if command -v bootc >/dev/null; then bootc container lint; fi
+
+LABEL org.opencontainers.image.title="COSMIC CE Atomic" \
+      org.opencontainers.image.description="Fedora COSMIC Atomic with the COSMIC CE desktop" \
+      containers.bootc="1" \
+      ostree.bootable="1"

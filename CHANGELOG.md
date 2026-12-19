@@ -4,6 +4,8 @@ This changelog covers user-facing differences from upstream COSMIC.
 
 ## Unreleased
 
+- **Compositor** supports the `wlr-gamma-control-unstable-v1` protocol, so night light tools such as `wlsunset` and `gammastep` can warm the display. Gamma ramps survive modesets and VT switches and reset when the client exits.
+- **Fedora Atomic image** layers the COSMIC CE RPMs over Fedora COSMIC Atomic and publishes a bootable image to GHCR. It rebuilds daily to pick up Fedora base updates.
 - **Fedora Stable RPMs** build optimized binaries without Rust debug information or a separate package test compilation.
 
 ## 1.12.1
