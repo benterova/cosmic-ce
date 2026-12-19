@@ -34,6 +34,10 @@ rpm-ostree rebase ostree-unverified-registry:ghcr.io/benterova/cosmic-ce-atomic:
 
 The Atomic image workflow runs all three; a failure publishes no image and keeps the previous RPM set.
 
+## Stored RPMs
+
+The `fedora-rpms` release holds the latest tested RPM set; the image workflow replaces its files in place. If the release is ever deleted, recreate it once with any RPM set (`gh release create fedora-rpms --prerelease --target <full sha> *.rpm`).
+
 ## Component forks
 
 Submodules whose URL points at `github.com/benterova/` carry fork patches on their `master` branch. The sync rebases those patches onto the commit COSMIC CE pins.

@@ -73,11 +73,21 @@ jobs:
             echo "No RPMs were built." >&2
             exit 1
           fi
-          gh release delete "$RPM_RELEASE_TAG" --repo "$REPO" --cleanup-tag --yes || true
-          gh release create "$RPM_RELEASE_TAG" --repo "$REPO" --target "$GITHUB_SHA" \
-            --prerelease --title "COSMIC CE Fedora RPMs" \
-            --notes "RPMs built from ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Used by the Atomic image build." \
-            "${rpms[@]}"
+          # Replace the files in place. Deleting and recreating the release makes
+          # the token create a tag, which GitHub has refused with HTTP 403.
+          if ! gh release view "$RPM_RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "::error::Release $RPM_RELEASE_TAG is missing; create it once by hand (see FORK.md)."
+            exit 1
+          fi
+          gh release upload "$RPM_RELEASE_TAG" --repo "$REPO" --clobber "${rpms[@]}"
+          keep=$(printf '%s\n' "${rpms[@]##*/}")
+          gh release view "$RPM_RELEASE_TAG" --repo "$REPO" --json assets --jq '.assets[].name' |
+            while read -r name; do
+              grep -qxF "$name" <<< "$keep" ||
+                gh release delete-asset "$RPM_RELEASE_TAG" "$name" --repo "$REPO" --yes
+            done
+          gh release edit "$RPM_RELEASE_TAG" --repo "$REPO" \
+            --notes "RPMs built from ${GITHUB_SHA} by run ${GITHUB_RUN_ID}. Used by the Atomic image build."
 
   image:
     needs: [tests, rpms, store-rpms]
