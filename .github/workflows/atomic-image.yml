@@ -118,7 +118,13 @@ jobs:
         # Podman, not Docker: Fedora's chunked ostree base image has more layers
         # than Docker's overlay driver accepts ("max depth exceeded").
         run: |
-          sudo podman build --pull=always --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+          # quay.io drops connections now and then; pull the base with retries first.
+          for attempt in 1 2 3 4; do
+            sudo podman pull "$BASE_IMAGE" && break
+            [[ $attempt == 4 ]] && exit 1
+            echo "Pull failed, retrying in $((attempt * 30))s" && sleep $((attempt * 30))
+          done
+          sudo podman build --pull=never --build-arg "BASE_IMAGE=$BASE_IMAGE" \
             -f image/Containerfile -t "$IMAGE_NAME:latest" image
       - name: Check the image
         run: sudo podman run --rm -v "$PWD/scripts:/check:ro,z" "$IMAGE_NAME:latest" bash /check/check-image.sh
