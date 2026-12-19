@@ -101,7 +101,7 @@ jobs:
       - name: Build the image
         run: |
           docker build --pull --build-arg "BASE_IMAGE=$BASE_IMAGE" \
-            -t "$IMAGE_NAME:latest" image
+            -f image/Containerfile -t "$IMAGE_NAME:latest" image
       - name: Push the image
         if: github.ref == 'refs/heads/master'
         env:
