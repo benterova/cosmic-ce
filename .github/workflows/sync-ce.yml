@@ -1,0 +1,69 @@
+name: Sync with COSMIC CE
+
+# Daily: rebase the benterova component forks onto the commits COSMIC CE pins,
+# merge COSMIC CE master, and push. The push (made with SYNC_TOKEN) triggers the
+# Atomic image workflow. Conflicts are reported in a "Sync with COSMIC CE" issue.
+#
+# SYNC_TOKEN: fine-grained personal access token with Contents and Workflows
+# read/write on this repository and every component fork. The default
+# GITHUB_TOKEN cannot push to other repositories or rewrite workflow files.
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sync-ce
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check for the sync token
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [[ -z "$SYNC_TOKEN" ]]; then
+            echo "::error::Add a SYNC_TOKEN repository secret; see the comment at the top of sync-ce.yml."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+      - name: Sync
+        id: sync
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          PUSH: '1'
+          PROBLEMS_FILE: ${{ runner.temp }}/sync-problems.md
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          bash scripts/sync-ce.sh
+      - name: Report problems
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMS_FILE: ${{ runner.temp }}/sync-problems.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Sync with COSMIC CE'
+          {
+            echo "The daily sync on $(date -u +%F) needs attention. [Run log]($RUN_URL)"
+            echo
+            if [[ -s "$PROBLEMS_FILE" ]]; then cat "$PROBLEMS_FILE"; else echo "- The sync step failed; see the run log."; fi
+          } > body.md
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          fi
