@@ -78,7 +78,11 @@ jobs:
             rpm) script=build-fedora-rpm.sh ;;
           esac
           lto=()
-          if [[ -f "$COMPONENT/Cargo.toml" ]] &&
+          if [[ "$FORMAT" == rpm ]]; then
+            # The fork's Atomic image: cross-crate Thin LTO for every component.
+            echo "Using Thin LTO for every crate in the package build."
+            lto=(-e CARGO_PROFILE_RELEASE_LTO=thin -e RPM_TARGET_CPU)
+          elif [[ -f "$COMPONENT/Cargo.toml" ]] &&
               awk '
                 /^[[:space:]]*\[/ { release = ($0 ~ /^[[:space:]]*\[profile[.]release\][[:space:]]*(#.*)?$/) }
                 release && /^[[:space:]]*lto[[:space:]]*=[[:space:]]*("fat"|\047fat\047|true)[[:space:]]*(#.*)?$/ { fat = 1 }

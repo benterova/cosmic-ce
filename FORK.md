@@ -34,6 +34,10 @@ rpm-ostree rebase ostree-unverified-registry:ghcr.io/benterova/cosmic-ce-atomic:
 
 The Atomic image workflow runs all three; a failure publishes no image and keeps the previous RPM set.
 
+## Build flags
+
+RPMs build with cross-crate Thin LTO for every component and `-Ctarget-cpu=x86-64-v3` (AVX2; Intel Haswell / AMD Excavator, 2015, or newer), on top of Fedora's `-Copt-level=3 -Ccodegen-units=1`. The image does not run on older CPUs. To build for any x86-64 CPU, set the `RPM_TARGET_CPU` variable to `x86-64` in the package build.
+
 ## Stored RPMs
 
 The `fedora-rpms` release holds the latest tested RPM set; the image workflow replaces its files in place. If the release is ever deleted, recreate it once with any RPM set (`gh release create fedora-rpms --prerelease --target <full sha> *.rpm`).

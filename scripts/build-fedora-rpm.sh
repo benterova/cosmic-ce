@@ -173,9 +173,16 @@ if [[ "$channel" == stable ]]; then
     export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RPM_DEBUG=0
 fi
 
+# CPU baseline for the Rust code. x86-64-v3 (AVX2, 2015+ CPUs) suits the
+# Framework 13 this image targets; set RPM_TARGET_CPU=x86-64 for any CPU.
+# %build exports Fedora's RUSTFLAGS first, so append right after it.
+target_cpu=${RPM_TARGET_CPU:-x86-64-v3}
+if [[ -n "$target_cpu" ]]; then
+    sed -i "/^%build\$/a export RUSTFLAGS=\"\$RUSTFLAGS -Ctarget-cpu=$target_cpu\"" "$spec"
+    grep -q -- "-Ctarget-cpu=$target_cpu" "$spec" || { echo "No %build section in $spec" >&2; exit 1; }
+fi
+
 if [[ "$name" == cosmic-settings ]]; then
-    # Avoid whole-program LTO on the hosted runner.
-    export CARGO_PROFILE_RELEASE_LTO=off
     if [[ "$channel" == canary ]]; then
         sed -i '/^just build-release /i export RUSTFLAGS="${RUSTFLAGS/-Cdebuginfo=2/-Cdebuginfo=0}"' "$spec"
     fi
