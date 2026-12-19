@@ -15,9 +15,16 @@ set -euo pipefail
 CE_REPO=${CE_REPO:-https://github.com/krakotay/cosmic-ce.git}
 CE_BRANCH=${CE_BRANCH:-master}
 OWNER=${OWNER:-benterova}
+# Submodules whose URL starts with this prefix are our forks.
+FORK_PREFIX=${FORK_PREFIX:-https://github.com/$OWNER/}
 PUSH=${PUSH:-0}
 SYNC_TOKEN=${SYNC_TOKEN:-}
 PROBLEMS_FILE=${PROBLEMS_FILE:-sync-problems.md}
+
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "The checkout has uncommitted changes; commit or stash them first." >&2
+    exit 2
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -27,12 +34,12 @@ problem() {
     printf -- '- %s\n' "$*" | tee -a "$PROBLEMS_FILE" >&2
 }
 
-github_url() {
-    # github_url owner/repo -> clone URL, authenticated when a token is available.
-    if [[ -n "$SYNC_TOKEN" ]]; then
-        printf 'https://x-access-token:%s@github.com/%s.git' "$SYNC_TOKEN" "$1"
+auth_url() {
+    # auth_url URL -> the URL, with the token added for GitHub HTTPS URLs.
+    if [[ -n "$SYNC_TOKEN" && "$1" == https://github.com/* ]]; then
+        printf 'https://x-access-token:%s@%s' "$SYNC_TOKEN" "${1#https://}"
     else
-        printf 'https://github.com/%s.git' "$1"
+        printf '%s' "$1"
     fi
 }
 
@@ -43,7 +50,7 @@ echo "COSMIC CE $CE_BRANCH is at $ce"
 # Submodule names whose URL is one of our forks.
 mapfile -t fork_names < <(
     git config -f .gitmodules --get-regexp '^submodule\..*\.url$' |
-        awk -v owner="github.com/$OWNER/" 'index($2, owner) {
+        awk -v prefix="$FORK_PREFIX" 'index($2, prefix) == 1 {
             name = $1; sub(/^submodule\./, "", name); sub(/\.url$/, "", name); print name
         }'
 )
@@ -53,7 +60,7 @@ for name in "${fork_names[@]}"; do
     path=$(git config -f .gitmodules "submodule.$name.path")
     url=$(git config -f .gitmodules "submodule.$name.url")
     fork_url[$name]=$url
-    repo=${url#https://github.com/}
+    repo=${url#"$FORK_PREFIX"}
     repo=${repo%.git}
     old_pin=$(git ls-tree HEAD "$path" | awk '{print $3}')
     new_pin[$name]=$old_pin
@@ -68,7 +75,7 @@ for name in "${fork_names[@]}"; do
 
     echo "== $path: CE pins $ce_pin from $ce_url"
     dir="$work/$name"
-    git clone --quiet --filter=blob:none --branch master "$(github_url "$repo")" "$dir"
+    git clone --quiet --filter=blob:none --branch master "$(auth_url "$url")" "$dir"
     git -C "$dir" fetch --quiet "$ce_url" "$ce_branch" ||
         git -C "$dir" fetch --quiet "$ce_url" "$ce_pin"
     if ! git -C "$dir" cat-file -e "$ce_pin^{commit}" 2>/dev/null; then

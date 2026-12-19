@@ -35,6 +35,10 @@ env:
   RPM_RELEASE_TAG: fedora-rpms
 
 jobs:
+  tests:
+    if: github.event_name != 'schedule'
+    uses: ./.github/workflows/test.yml
+
   rpms:
     if: >-
       github.event_name == 'push' ||
@@ -47,7 +51,8 @@ jobs:
       channel: canary
 
   store-rpms:
-    needs: rpms
+    # Untested RPMs never replace the stored set the daily image build uses.
+    needs: [tests, rpms]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -75,9 +80,10 @@ jobs:
             "${rpms[@]}"
 
   image:
-    needs: [rpms, store-rpms]
+    needs: [tests, rpms, store-rpms]
     if: >-
       !cancelled() &&
+      needs.tests.result != 'failure' &&
       needs.rpms.result != 'failure' &&
       needs.store-rpms.result != 'failure'
     runs-on: ubuntu-24.04
@@ -104,6 +110,8 @@ jobs:
         run: |
           sudo podman build --pull=always --build-arg "BASE_IMAGE=$BASE_IMAGE" \
             -f image/Containerfile -t "$IMAGE_NAME:latest" image
+      - name: Check the image
+        run: sudo podman run --rm -v "$PWD/scripts:/check:ro,z" "$IMAGE_NAME:latest" bash /check/check-image.sh
       - name: Push the image
         if: github.ref == 'refs/heads/master'
         env:

@@ -3,3 +3,4 @@ cosmic-sysext
 *_build
 /canary-debs/
 /canary-rpms/
+/target/

@@ -1,0 +1,83 @@
+name: Tests
+
+# Unit tests for every component this fork patches (submodules pointing at a
+# benterova fork) and the sync script's scenario tests. The Atomic image workflow
+# calls this and publishes nothing if a test fails.
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  forks:
+    runs-on: ubuntu-24.04
+    outputs:
+      components: ${{ steps.list.outputs.components }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          components=$(git config -f .gitmodules --get-regexp '^submodule\..*\.url$' |
+            awk 'index($2, "https://github.com/${{ github.repository_owner }}/") == 1 {
+              name = $1; sub(/^submodule\./, "", name); sub(/\.url$/, "", name); print name }' |
+            jq -Rsc 'split("\n") | map(select(length > 0))')
+          echo "components=$components" >> "$GITHUB_OUTPUT"
+          echo "Testing: $components"
+
+  unit:
+    needs: forks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.forks.outputs.components) }}
+    container:
+      image: quay.io/fedora/fedora:45
+    env:
+      COMPONENT: ${{ matrix.component }}
+      CARGO_BUILD_JOBS: '4'
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Install git
+        run: dnf5 -y install git-core git-lfs
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check out the component
+        run: |
+          git config --global --add safe.directory '*'
+          GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive --depth 1 -- "$COMPONENT"
+      - name: Install build dependencies
+        run: |
+          package=$COMPONENT
+          [[ "$package" == cosmic-workspaces-epoch ]] && package=cosmic-workspaces
+          dnf5 -y install cargo rust clang mold 'dnf5-command(builddep)'
+          dnf5 -y builddep --enablerepo='*-source' "$package"
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ matrix.component }}/target
+          key: test-${{ matrix.component }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.component)) }}
+          restore-keys: test-${{ matrix.component }}-
+      - name: Run unit tests
+        env:
+          RUSTFLAGS: -C link-arg=-fuse-ld=mold
+        run: bash scripts/component-tests.sh "$COMPONENT"
+
+  sync-script:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash scripts/test-sync-ce.sh

@@ -22,6 +22,18 @@ Keep fork changes listed here rather than in `CHANGELOG.md`, which tracks COSMIC
 rpm-ostree rebase ostree-unverified-registry:ghcr.io/benterova/cosmic-ce-atomic:latest
 ```
 
+## Building locally
+
+`scripts/dev.sh <component> [cargo args]` builds with sccache and mold into one shared `target/`, at low CPU and I/O priority, with 8 jobs and a 24G soft memory cap (`DEV_JOBS`, `DEV_MEMORY_HIGH` to change). Default is `build --release`; for tests: `scripts/dev.sh cosmic-comp test --locked`.
+
+## Tests
+
+- `scripts/component-tests.sh <component>`: unit tests of a forked component.
+- `scripts/test-sync-ce.sh`: sync scenarios against throwaway repos.
+- `scripts/check-image.sh`: run inside the built image; confirms the fork's packages, PAM files and features are present.
+
+The Atomic image workflow runs all three; a failure publishes no image and keeps the previous RPM set.
+
 ## Component forks
 
 Submodules whose URL points at `github.com/benterova/` carry fork patches on their `master` branch. The sync rebases those patches onto the commit COSMIC CE pins.
