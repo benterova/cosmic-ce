@@ -11,6 +11,6 @@ cd "$(dirname "$0")/../$component"
 
 case "$component" in
     cosmic-settings-daemon) cargo test --locked --bin cosmic-settings-daemon ;;
-    cosmic-settings) cargo test --locked -p cosmic-settings ;;
+    cosmic-comp | cosmic-settings) cargo test --locked --workspace ;;
     *) cargo test --locked ;;
 esac

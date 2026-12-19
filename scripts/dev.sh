@@ -7,12 +7,14 @@
 #
 # - sccache caches compiled crates across components and rebuilds.
 # - mold links (much faster than ld for these binaries).
-# - All components share one target directory, so common crates build once.
+# - All components share one target directory, so common crates build once. It lives
+#   in ~/.cache/build, a separate btrfs subvolume when possible, so snapper
+#   snapshots of /home never capture build output.
 # - Runs at low CPU and I/O priority with a capped job count, and inside a
 #   systemd user scope with a soft memory limit when systemd is available.
 #
 # Tunables (environment): DEV_JOBS (default 8), DEV_MEMORY_HIGH (default 24G),
-# DEV_TARGET_DIR (default <superproject>/target).
+# DEV_TARGET_DIR (default ~/.cache/build/cosmic-ce/target).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,7 +32,12 @@ done
 
 export RUSTC_WRAPPER=sccache
 export CARGO_BUILD_JOBS=${DEV_JOBS:-8}
-export CARGO_TARGET_DIR=${DEV_TARGET_DIR:-$root/target}
+build_root=${XDG_CACHE_HOME:-$HOME/.cache}/build
+if [[ ! -d "$build_root" ]]; then
+    # A nested subvolume is excluded from snapshots of its parent subvolume.
+    btrfs subvolume create "$build_root" >/dev/null 2>&1 || mkdir -p "$build_root"
+fi
+export CARGO_TARGET_DIR=${DEV_TARGET_DIR:-$build_root/cosmic-ce/target}
 export CARGO_INCREMENTAL=0 # sccache cannot cache incremental builds
 export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-fuse-ld=mold"
 
