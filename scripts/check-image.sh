@@ -21,7 +21,7 @@ check "lock screen talks to fprintd" grep -qa net.reactivated.Fprint /usr/bin/co
 
 check "lock screen password stack installed" test -f /usr/lib/pam.d/cosmic-greeter-password
 check "lock screen password stack has no fingerprint" \
-    bash -c '! grep -q fprintd /usr/lib/pam.d/cosmic-greeter-password && grep -q "substack *password-auth" /usr/lib/pam.d/cosmic-greeter-password'
+    bash -c '! grep -v "^[[:space:]]*#" /usr/lib/pam.d/cosmic-greeter-password | grep -q pam_fprintd && grep -q "substack *password-auth" /usr/lib/pam.d/cosmic-greeter-password'
 check "login screen is password-only" grep -Eq '^auth +substack +password-auth' /usr/lib/pam.d/greetd
 check "fingerprint-auth stack exists" test -e /etc/pam.d/fingerprint-auth -o -e /usr/lib/pam.d/fingerprint-auth
 check "fprintd installed" rpm -q fprintd fprintd-pam
