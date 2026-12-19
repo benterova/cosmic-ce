@@ -99,18 +99,18 @@ jobs:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Build the image
+        # Podman, not Docker: Fedora's chunked ostree base image has more layers
+        # than Docker's overlay driver accepts ("max depth exceeded").
         run: |
-          docker build --pull --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+          sudo podman build --pull=always --build-arg "BASE_IMAGE=$BASE_IMAGE" \
             -f image/Containerfile -t "$IMAGE_NAME:latest" image
       - name: Push the image
         if: github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GH_TOKEN" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           stamp=$(date -u +%Y%m%d)
-          docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:45"
-          docker tag "$IMAGE_NAME:latest" "$IMAGE_NAME:45.$stamp"
-          docker push "$IMAGE_NAME:latest"
-          docker push "$IMAGE_NAME:45"
-          docker push "$IMAGE_NAME:45.$stamp"
+          for tag in latest 45 "45.$stamp"; do
+            sudo podman push "$IMAGE_NAME:latest" "docker://$IMAGE_NAME:$tag"
+          done
