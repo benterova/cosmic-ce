@@ -59,8 +59,19 @@ jobs:
         run: |
           package=$COMPONENT
           [[ "$package" == cosmic-workspaces-epoch ]] && package=cosmic-workspaces
-          dnf5 -y install cargo rust clang mold 'dnf5-command(builddep)'
-          dnf5 -y builddep --enablerepo='*-source' "$package"
+          # shared-mime-info: cosmic-files recognises archives through its database.
+          dnf5 -y install cargo rust clang mold shared-mime-info 'dnf5-command(builddep)'
+          if [[ "$package" == cosmic-viewer ]]; then
+            # Not in Fedora: use the spec that scripts/build-fedora-rpm.sh builds from.
+            commit=$(grep -A1 'cosmic/cosmic-packaging.git' scripts/build-fedora-rpm.sh | grep -oE '[0-9a-f]{40}')
+            git init -q /tmp/packaging
+            git -C /tmp/packaging fetch -q --depth 1 https://forge.fedoraproject.org/cosmic/cosmic-packaging.git "$commit"
+            git -C /tmp/packaging checkout -q FETCH_HEAD
+            dnf5 -y install rpm-build cargo-rpm-macros cmake gcc-c++ make nasm
+            dnf5 -y builddep "/tmp/packaging/staging/$package/$package.spec"
+          else
+            dnf5 -y builddep --enablerepo='*-source' "$package"
+          fi
       - uses: actions/cache@v5
         with:
           path: |
