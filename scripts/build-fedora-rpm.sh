@@ -182,6 +182,10 @@ if [[ "$channel" == stable ]]; then
     # Package the optimized build without a second compilation in %check.
     rpm_options+=(--nocheck --define 'rustflags_debuginfo 0')
     export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RPM_DEBUG=0
+elif [[ "$name" == cosmic-files ]]; then
+    # %check compiles the tests and examples again with LTO, which runs the 16 GB
+    # runner out of memory. The Tests workflow runs the same tests before publishing.
+    rpm_options+=(--nocheck)
 fi
 
 # CPU baseline for the Rust code. x86-64-v3 (AVX2, 2015+ CPUs) suits the
