@@ -1,7 +1,7 @@
 name: Sync with COSMIC CE
 
-# Daily: rebase the benterova component forks onto the commits COSMIC CE pins,
-# merge COSMIC CE master, and push. The push (made with SYNC_TOKEN) triggers the
+# Daily: rebase the benterova component forks onto the commits COSMIC CE pins, add
+# System76's newest COSMIC release, merge COSMIC CE master, and push. The push (made with SYNC_TOKEN) triggers the
 # Atomic image workflow. Conflicts are reported in a "Sync with COSMIC CE" issue.
 #
 # SYNC_TOKEN: fine-grained personal access token with Contents and Workflows

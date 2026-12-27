@@ -124,6 +124,17 @@ if [[ "$channel" == stable ]]; then
     stable_version=$(bash "$root/scripts/stable-version.sh")
     sed -i "s/^Version:.*/Version: $stable_version/" "$spec"
 fi
+# The sync can be on a newer System76 release than the version COSMIC CE set above.
+# An older version number would lose to Fedora's own package of that release.
+# (cosmic-sound-theme has a spec and a version number of its own.)
+if [[ "$channel" == canary && "$name" != cosmic-sound-theme && -f "$root/packaging/cosmic-release" ]]; then
+    read -r cosmic_release < "$root/packaging/cosmic-release"
+    spec_version=$(awk '/^Version:/ {print $2; exit}' "$spec")
+    if [[ "$cosmic_release" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ && "$spec_version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ &&
+        "$(printf '%s\n' "$cosmic_release" "$spec_version" | sort -V | tail -n 1)" == "$cosmic_release" ]]; then
+        sed -i "s/^Version:.*/Version: $cosmic_release/" "$spec"
+    fi
+fi
 sed -i "s/^Release:.*/Release: 1000.cosmicce.$build_number%{?dist}/" "$spec"
 sed -i '/^%changelog$/,$d' "$spec"
 {
